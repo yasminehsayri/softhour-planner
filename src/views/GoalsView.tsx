@@ -101,21 +101,22 @@ function getGoalComputedPct(goal: Goal): { pct: number; done: number; total: num
   };
 }
 
-// Exact Cubic Bézier Trail Math so BOTH the dashed SVG path and EVERY goal dot lie on the exact same curve!
+// Exact C1-Continuous 2-Segment Cubic Bézier Ascent Trail (bottom-left meadow → upper-right 2027 snow peak)
+// Both the paved winding SVG trail AND every checkpoint dot + climbing hiker evaluate this exact curve!
 type Pt = { x: number; y: number };
 
-const LEFT_TRAIL: [Pt, Pt, Pt, Pt] = [
-  { x: 185, y: 222 },
-  { x: 325, y: 194 },
-  { x: 465, y: 134 },
-  { x: 600, y: 46 },
+const TRAIL_SEG_A: [Pt, Pt, Pt, Pt] = [
+  { x: -20, y: 286 },
+  { x: 190, y: 250 },
+  { x: 360, y: 246 },
+  { x: 545, y: 198 },
 ];
 
-const RIGHT_TRAIL: [Pt, Pt, Pt, Pt] = [
-  { x: 1015, y: 222 },
-  { x: 875, y: 194 },
-  { x: 735, y: 134 },
-  { x: 600, y: 46 },
+const TRAIL_SEG_B: [Pt, Pt, Pt, Pt] = [
+  { x: 545, y: 198 },
+  { x: 730, y: 150 },
+  { x: 905, y: 146 },
+  { x: 1065, y: 68 },
 ];
 
 function evalCubicBezier([p0, p1, p2, p3]: [Pt, Pt, Pt, Pt], tRaw: number): Pt {
@@ -134,9 +135,19 @@ function evalCubicBezier([p0, p1, p2, p3]: [Pt, Pt, Pt, Pt], tRaw: number): Pt {
   return { x, y };
 }
 
-function bezierPathD([p0, p1, p2, p3]: [Pt, Pt, Pt, Pt]): string {
-  return `M${p0.x} ${p0.y} C${p1.x} ${p1.y} ${p2.x} ${p2.y} ${p3.x} ${p3.y}`;
+function evalSummitTrail(tRaw: number): Pt {
+  const t = Math.max(0, Math.min(1, tRaw));
+  if (t <= 0.5) {
+    return evalCubicBezier(TRAIL_SEG_A, t * 2);
+  }
+  return evalCubicBezier(TRAIL_SEG_B, (t - 0.5) * 2);
 }
+
+const SUMMIT_TRAIL_PATH_D = [
+  `M${TRAIL_SEG_A[0].x} ${TRAIL_SEG_A[0].y}`,
+  `C${TRAIL_SEG_A[1].x} ${TRAIL_SEG_A[1].y} ${TRAIL_SEG_A[2].x} ${TRAIL_SEG_A[2].y} ${TRAIL_SEG_A[3].x} ${TRAIL_SEG_A[3].y}`,
+  `C${TRAIL_SEG_B[1].x} ${TRAIL_SEG_B[1].y} ${TRAIL_SEG_B[2].x} ${TRAIL_SEG_B[2].y} ${TRAIL_SEG_B[3].x} ${TRAIL_SEG_B[3].y}`,
+].join(' ');
 
 export const GoalsView: React.FC<GoalsViewProps> = ({
   goals,
@@ -610,254 +621,290 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         </div>
       </div>
 
-      {/* 1. FULL-WIDTH PANORAMIC PROGRESS MOUNTAIN (EDGE-TO-EDGE, NOTHING NEXT TO IT!) */}
+      {/* 1. FULL-WIDTH PROGRESS MOUNTAIN (SINGLE WINDING TRAIL + CLIMBING HIKER + PENNANT FLAGS) */}
       <div
         className="soft-card w-full overflow-hidden relative select-none"
         style={{
-          background: 'linear-gradient(180deg, #D5E5F4 0%, #EFE9EF 56%, #F6E6DE 100%)',
+          background: 'linear-gradient(180deg, #6EAEE4 0%, #9BC7ED 58%, #B9DAF3 100%)',
         }}
       >
-        {/* Overlay Title & Average Climb Pill */}
-        <div className="absolute top-4 left-5 right-5 z-10 flex flex-wrap items-center justify-between gap-2 pointer-events-none">
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/88 backdrop-blur-xs shadow-xs">
-            <Mountain size={13} style={{ color: '#C96A7A' }} />
-            <span className="text-[11px] font-bold uppercase tracking-wider text-[#3B2D2B]">
-              2027 Progress Mountain
+        {/* Top-Left Floating Progress Pill (matches "XX% of the way up") */}
+        <div className="absolute top-4 left-5 z-10 flex items-center gap-2 pointer-events-none">
+          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xs shadow-sm border border-white/80">
+            <Mountain size={14} strokeWidth={2.2} className="text-[#27344D]" />
+            <span className="text-[12.5px] font-bold text-[#1E293B] tabular-nums">
+              {avgClimbPct}% of the way up
             </span>
-          </div>
-          <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/88 backdrop-blur-xs shadow-xs text-[11.5px] font-semibold text-[#3B2D2B] tabular-nums">
-            <span>Average climb: {avgClimbPct}%</span>
-            <span>·</span>
-            <span className="text-[#877574]">Click any flag to dive in</span>
           </div>
         </div>
 
         <svg
-          viewBox="0 0 1200 265"
+          viewBox="0 0 1200 310"
           preserveAspectRatio="xMidYMid slice"
-          className="w-full h-[240px] sm:h-[275px] block"
+          className="w-full h-[265px] sm:h-[310px] block"
         >
           <defs>
             <linearGradient id="mtnSkyGrad" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#CFE2F2" />
-              <stop offset="52%" stopColor="#EAE5EE" />
-              <stop offset="100%" stopColor="#F6E5DD" />
+              <stop offset="0%" stopColor="#6AAEE5" />
+              <stop offset="52%" stopColor="#94C5ED" />
+              <stop offset="100%" stopColor="#B8DAF3" />
             </linearGradient>
-            <radialGradient id="mtnSunGlow" cx="50%" cy="50%" r="50%">
-              <stop offset="0%" stopColor="#FFF6D4" stopOpacity="0.95" />
-              <stop offset="55%" stopColor="#FCE1B5" stopOpacity="0.45" />
-              <stop offset="100%" stopColor="#FCE1B5" stopOpacity="0" />
-            </radialGradient>
-            <linearGradient id="mtnFarRidge" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#C1D2E2" />
-              <stop offset="100%" stopColor="#A9BED1" />
+            <linearGradient id="mtnBackPeak" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#A3C2DA" />
+              <stop offset="100%" stopColor="#8DAEC8" />
             </linearGradient>
-            <linearGradient id="mtnMidLeft" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0%" stopColor="#9DB5C9" />
-              <stop offset="100%" stopColor="#7E9BB2" />
+            <linearGradient id="mtnHeroSlope" x1="0" y1="0" x2="0.15" y2="1">
+              <stop offset="0%" stopColor="#7789AE" />
+              <stop offset="55%" stopColor="#697B9F" />
+              <stop offset="100%" stopColor="#5D6E91" />
             </linearGradient>
-            <linearGradient id="mtnMainLight" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7C98B2" />
-              <stop offset="100%" stopColor="#5D7893" />
+            <linearGradient id="meadowGreenBack" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#74AB66" />
+              <stop offset="100%" stopColor="#639857" />
             </linearGradient>
-            <linearGradient id="mtnMainShade" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#637E99" />
-              <stop offset="100%" stopColor="#496179" />
+            <linearGradient id="meadowGreenFront" x1="0" y1="0" x2="0" y2="1">
+              <stop offset="0%" stopColor="#679D5B" />
+              <stop offset="100%" stopColor="#588D4D" />
             </linearGradient>
-            <linearGradient id="meadowHillBack" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#94B99B" />
-              <stop offset="100%" stopColor="#759E7D" />
-            </linearGradient>
-            <linearGradient id="meadowHillFront" x1="0" y1="0" x2="0" y2="1">
-              <stop offset="0%" stopColor="#7AA583" />
-              <stop offset="100%" stopColor="#5B8765" />
-            </linearGradient>
+            <filter id="pillShadow" x="-12%" y="-25%" width="124%" height="165%">
+              <feDropShadow dx="0" dy="2" stdDeviation="2.5" floodColor="#1E293B" floodOpacity="0.14" />
+            </filter>
           </defs>
 
-          {/* Full-bleed sky backdrop */}
-          <rect x="-120" y="0" width="1440" height="265" fill="url(#mtnSkyGrad)" />
+          {/* Full-Bleed Bright Sky Backdrop */}
+          <rect x="-160" y="0" width="1520" height="310" fill="url(#mtnSkyGrad)" />
 
-          {/* Warm Sun & Soft Drifting Clouds */}
-          <circle cx="980" cy="64" r="68" fill="url(#mtnSunGlow)" />
-          <circle cx="980" cy="64" r="22" fill="#FFF7D8" />
-
-          <g className="animate-cloud" opacity="0.78">
-            <ellipse cx="220" cy="62" rx="44" ry="12" fill="#FFFFFF" />
-            <ellipse cx="246" cy="56" rx="28" ry="10" fill="#FFFFFF" />
+          {/* Soft Fluffy Clouds (Peeking Left + Floating Mid-Slope) */}
+          <g className="animate-cloud" opacity="0.92">
+            <ellipse cx="14" cy="112" rx="44" ry="18" fill="#FFFFFF" />
+            <circle cx="38" cy="104" r="18" fill="#FFFFFF" />
+            <circle cx="4" cy="98" r="20" fill="#FFFFFF" />
           </g>
-          <g className="animate-cloud" style={{ animationDelay: '-5s' }} opacity="0.68">
-            <ellipse cx="835" cy="70" rx="46" ry="12" fill="#FFFFFF" />
-            <ellipse cx="810" cy="64" rx="26" ry="9.5" fill="#FFFFFF" />
+          <g className="animate-cloud" style={{ animationDelay: '-5s' }} opacity="0.9">
+            <ellipse cx="566" cy="136" rx="52" ry="16" fill="#FFFFFF" />
+            <circle cx="548" cy="124" r="20" fill="#FFFFFF" />
+            <circle cx="578" cy="122" r="22" fill="#FFFFFF" />
+            <circle cx="602" cy="132" r="14" fill="#FFFFFF" />
+          </g>
+          <g className="animate-cloud" style={{ animationDelay: '-9s' }} opacity="0.65">
+            <ellipse cx="832" cy="64" rx="34" ry="10" fill="#FFFFFF" />
+            <circle cx="820" cy="58" r="12" fill="#FFFFFF" />
+            <circle cx="842" cy="59" r="11" fill="#FFFFFF" />
           </g>
 
-          {/* Distant Soft Background Mountain Range */}
+          {/* Pale Distant Mountain Peak Behind Left Slope */}
           <path
-            d="M-120 265 L45 138 L175 186 L310 114 L465 186 L735 186 L890 114 L1030 184 L1175 132 L1320 205 L1320 265 Z"
-            fill="url(#mtnFarRidge)"
+            d="M-160 285 L55 202 L180 232 L345 142 L555 248 L555 310 L-160 310 Z"
+            fill="url(#mtnBackPeak)"
             opacity="0.72"
           />
 
-          {/* Side Shoulder Peaks Framing the Grand Mountain */}
-          <polygon points="-90,265 135,126 365,265" fill="url(#mtnMidLeft)" opacity="0.88" />
-          <polygon points="135,126 188,265 365,265" fill="#7692AA" opacity="0.45" />
-          <polygon points="835,265 1065,122 1290,265" fill="url(#mtnMidLeft)" opacity="0.88" />
-          <polygon points="1065,122 1118,265 1290,265" fill="#7692AA" opacity="0.45" />
-
-          {/* Grand Wide Center 2027 Mountain (Trails Hug These Exact Slopes!) */}
+          {/* Grand Hero Slate-Indigo Mountain Sweeping Left-to-Right to Upper-Right Summit */}
           <path
-            d="M110 265 L275 182 L440 112 L600 32 L760 112 L925 182 L1090 265 Z"
-            fill="url(#mtnMainLight)"
+            d="M-160 310 L80 268 L1065 52 L1360 198 L1360 310 Z"
+            fill="url(#mtnHeroSlope)"
           />
+          {/* Subtle Shaded Right Facet Below Summit */}
           <path
-            d="M600 32 L636 138 L612 265 L1090 265 L925 182 L760 112 Z"
-            fill="url(#mtnMainShade)"
-            opacity="0.86"
+            d="M1065 52 L1106 144 L1175 310 L1360 310 L1360 198 Z"
+            fill="#556689"
+            opacity="0.38"
           />
 
-          {/* Sculpted Snow Cap Matching the Center Ridge */}
-          <polygon
-            points="600,32 518,76 552,70 578,86 604,72 630,86 654,70 682,76"
+          {/* Crisp Snow Cap Hugging the Upper-Right Peak */}
+          <path
+            d="M1065 52 L964 74.2 Q998 94 1032 85 Q1066 105 1100 90 Q1128 102 1156 97.1 Z"
             fill="#FFFFFF"
-            opacity="0.96"
-          />
-          <polygon
-            points="600,32 604,72 630,86 654,70 682,76"
-            fill="#E2EDF7"
-            opacity="0.92"
-          />
-
-          {/* Pine Forest Silhouettes Along Base Foothills */}
-          {[55, 88, 122, 1075, 1110, 1148].map((px, i) => (
-            <g key={i} transform={`translate(${px}, ${212 + (i % 2) * 5})`} opacity="0.72">
-              <polygon points="9,0 0,24 18,24" fill="#557E60" />
-              <polygon points="9,8 2,26 16,26" fill="#476D52" />
-            </g>
-          ))}
-
-          {/* Full-Bleed Rolling Alpine Meadow Hills */}
-          <path
-            d="M-120 234 Q220 214 560 228 T1320 222 L1320 265 L-120 265 Z"
-            fill="url(#meadowHillBack)"
           />
           <path
-            d="M-120 245 Q340 229 700 243 T1320 236 L1320 265 L-120 265 Z"
-            fill="url(#meadowHillFront)"
+            d="M1065 52 L1076 92 Q1100 90 1128 102 L1156 97.1 Z"
+            fill="#E3EDF7"
+            opacity="0.88"
           />
 
-          {/* Exact Mathematical Ascent Trails Hugging Left & Right Mountain Slopes */}
+          {/* Full-Bleed Rolling Green Meadow Foreground */}
           <path
-            d={bezierPathD(LEFT_TRAIL)}
+            d="M-160 256 Q220 278 640 275 T1360 262 L1360 310 L-160 310 Z"
+            fill="url(#meadowGreenBack)"
+          />
+          <path
+            d="M-160 282 Q360 296 780 288 T1360 280 L1360 310 L-160 310 Z"
+            fill="url(#meadowGreenFront)"
+          />
+
+          {/* Single Smooth Winding Ascent Trail (Soft Paved Band + Crisp White Dashed Centerline) */}
+          <path
+            d={SUMMIT_TRAIL_PATH_D}
             fill="none"
-            stroke="rgba(59, 45, 43, 0.18)"
-            strokeWidth="6"
+            stroke="rgba(30, 41, 59, 0.14)"
+            strokeWidth="13.5"
             strokeLinecap="round"
           />
           <path
-            d={bezierPathD(LEFT_TRAIL)}
+            d={SUMMIT_TRAIL_PATH_D}
             fill="none"
-            stroke="#FFFBF4"
-            strokeWidth="3"
-            strokeDasharray="7 6"
-            strokeLinecap="round"
-            opacity="0.95"
-          />
-          <path
-            d={bezierPathD(RIGHT_TRAIL)}
-            fill="none"
-            stroke="rgba(59, 45, 43, 0.18)"
-            strokeWidth="6"
+            stroke="#D6E2F2"
+            strokeWidth="10.5"
             strokeLinecap="round"
           />
           <path
-            d={bezierPathD(RIGHT_TRAIL)}
+            d={SUMMIT_TRAIL_PATH_D}
             fill="none"
-            stroke="#FFFBF4"
-            strokeWidth="3"
-            strokeDasharray="7 6"
+            stroke="#FFFFFF"
+            strokeWidth="2.4"
+            strokeDasharray="7 7"
             strokeLinecap="round"
-            opacity="0.95"
           />
 
-          {/* Base Camp Markers at Start of Each Trail */}
-          <circle cx={LEFT_TRAIL[0].x} cy={LEFT_TRAIL[0].y} r="4.5" fill="#FFFBF4" stroke="#5B8765" strokeWidth="2" />
-          <circle cx={RIGHT_TRAIL[0].x} cy={RIGHT_TRAIL[0].y} r="4.5" fill="#FFFBF4" stroke="#5B8765" strokeWidth="2" />
+          {/* Summit 2027 Label + Golden-Yellow Triangular Pennant Flag */}
+          <g transform="translate(1065, 52)">
+            <line x1="0" y1="0" x2="0" y2="-36" stroke="#1E293B" strokeWidth="2.4" strokeLinecap="round" />
+            <path d="M0 -35 L42 -26.5 L0 -18 Z" fill="#F4C13A" />
+            <text
+              x="-10"
+              y="-22"
+              textAnchor="end"
+              fontSize="14.5"
+              fontWeight="800"
+              fill="#1E293B"
+              style={{ fontFamily: 'Outfit, sans-serif' }}
+            >
+              2027
+            </text>
+          </g>
 
-          {/* Summit 2027 Flag */}
-          <line x1="600" y1="32" x2="600" y2="10" stroke="#3B2D2B" strokeWidth="2.2" />
-          <rect x="600" y="9" width="44" height="16" rx="3.5" fill="#C96A7A" />
-          <text x="622" y="20" textAnchor="middle" fontSize="9.8" fontWeight="700" fill="#FFFFFF">
-            2027
-          </text>
-
-          {/* Dynamic Goal Dots — Locked 100% Pixel-Perfect ON Their Ascent Trail! */}
+          {/* Dynamic Goal Checkpoints + Climbing Hiker — 100% Locked ON the Single Trail Curve! */}
           {(() => {
-            // Split goals across Left Trail (even indices) & Right Trail (odd indices),
-            // and gently separate any two goals with very close % along the SAME curve so pills never collide.
-            const placedBySide: { left: number[]; right: number[] } = { left: [], right: [] };
-            return goals.map((g, idx) => {
-              const gStats = getGoalComputedPct(g);
-              const isLeft = idx % 2 === 0;
-              const trail = isLeft ? LEFT_TRAIL : RIGHT_TRAIL;
-              const sideArr = isLeft ? placedBySide.left : placedBySide.right;
+            const count = goals.length;
+            const flagTs = goals.map((_, idx) => {
+              if (count <= 1) return 0.48;
+              return 0.1 + (idx / (count - 1)) * 0.76;
+            });
 
-              // Map 0%..100% cleanly along the trail [0.14 .. 0.94]
-              let t = 0.14 + (gStats.pct / 100) * 0.8;
-              // If another dot on the same trail is within 0.11 along t, nudge slightly along the curve
-              while (sideArr.some((prevT) => Math.abs(prevT - t) < 0.11)) {
-                t = t + 0.12 <= 0.94 ? t + 0.12 : Math.max(0.12, t - 0.12);
+            // Place the climbing hiker cleanly in the open trail gap closest to average climb progress
+            // so the hiker is NEVER crowded by a checkpoint dot or pill!
+            const targetT = 0.08 + (avgClimbPct / 100) * 0.8;
+            let hikerT = targetT;
+            if (flagTs.length >= 2) {
+              const candidateGaps: number[] = [];
+              for (let i = 0; i < flagTs.length - 1; i++) {
+                // Slightly past midpoint between flag i and flag i+1 gives generous clear headroom
+                candidateGaps.push(flagTs[i] + (flagTs[i + 1] - flagTs[i]) * 0.56);
               }
-              sideArr.push(t);
+              candidateGaps.push(Math.min(0.93, flagTs[flagTs.length - 1] + 0.065));
+              hikerT = candidateGaps.reduce((best, cand) =>
+                Math.abs(cand - targetT) < Math.abs(best - targetT) ? cand : best
+              );
+            }
+            const hikerPt = evalSummitTrail(hikerT);
 
-              const pt = evalCubicBezier(trail, t);
-              const shortTitle = g.title.length > 15 ? `${g.title.slice(0, 14)}…` : g.title;
-              // Place label cleanly outside the mountain slope so it never blocks the trail!
-              const pillW = 128;
-              const labelOnLeft = isLeft;
-              const pillX = labelOnLeft ? -(pillW + 18) : 18;
-
-              return (
-                <g
-                  key={g.id}
-                  transform={`translate(${pt.x}, ${pt.y})`}
-                  onClick={() => setFocusedGoalId(g.id)}
-                  className="cursor-pointer group"
-                >
-                  {/* Crisp horizontal leader line from trail dot to label pill */}
-                  <line
-                    x1={labelOnLeft ? -8 : 8}
-                    y1="0"
-                    x2={labelOnLeft ? -18 : 18}
-                    y2="0"
-                    stroke="#FFFFFF"
-                    strokeWidth="2"
-                    opacity="0.92"
-                  />
-                  {/* Outer halo + Goal Dot sitting DEAD-CENTER on the dashed trail */}
-                  <circle cx="0" cy="0" r="10.5" fill={g.color} opacity="0.24" />
-                  <circle cx="0" cy="0" r="6.8" fill={g.color} stroke="#FFFFFF" strokeWidth="2.5" />
-
-                  {/* Goal Pill */}
-                  <g transform={`translate(${pillX}, -12)`}>
-                    <rect
-                      x="0"
-                      y="0"
-                      width={pillW}
-                      height="24"
-                      rx="12"
-                      fill="rgba(255, 255, 255, 0.96)"
-                      stroke={g.color}
-                      strokeWidth="1.5"
-                    />
-                    <text x="11" y="15.5" fontSize="9.8" fontWeight="800" fill={g.color}>
-                      {gStats.pct}%
-                    </text>
-                    <text x="40" y="15.5" fontSize="9.6" fontWeight="600" fill="#3B2D2B">
-                      {shortTitle}
-                    </text>
+            return (
+              <>
+                {/* Animated Climbing Hiker Character Directly ON the Trail */}
+                <g transform={`translate(${hikerPt.x}, ${hikerPt.y})`} pointerEvents="none">
+                  <g className="animate-hiker-climb">
+                    <g transform="scale(1.16)">
+                      {/* Ground contact shadow on the trail */}
+                      <ellipse cx="1" cy="0" rx="10" ry="2.6" fill="rgba(30, 41, 59, 0.22)" />
+                      {/* Trekking pole planted ahead on the slope */}
+                      <line x1="8.5" y1="-17" x2="15.5" y2="-0.5" stroke="#334155" strokeWidth="1.8" strokeLinecap="round" />
+                      <line x1="12.8" y1="-5.2" x2="16.2" y2="-4.2" stroke="#334155" strokeWidth="1.4" strokeLinecap="round" />
+                      {/* Back leg pushing off */}
+                      <path d="M-2 -14 L-6.8 -5.5 L-9.2 -1.2" fill="none" stroke="#1E293B" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" />
+                      {/* Front leg stepping uphill */}
+                      <path d="M1.2 -14 L5.8 -8.2 L4.6 -1.4" fill="none" stroke="#1E293B" strokeWidth="3.3" strokeLinecap="round" strokeLinejoin="round" />
+                      {/* Bright yellow hiking backpack */}
+                      <rect x="-11.5" y="-26.5" width="7.8" height="13.2" rx="3.2" fill="#F5C439" stroke="#D99B16" strokeWidth="0.9" />
+                      <path d="M-11 -22.5 L-4.2 -22.5" stroke="#D99B16" strokeWidth="1" />
+                      {/* Coral-red hiking jacket torso leaning uphill */}
+                      <path d="M-4.2 -26.5 C-3.2 -28.2 3.2 -28.2 4.6 -25.8 L5.2 -14.2 C5.2 -12.6 -3.8 -12.6 -4.2 -14.4 Z" fill="#E95757" />
+                      {/* Backpack strap */}
+                      <path d="M-3.5 -26 L-1.2 -15" stroke="#F5C439" strokeWidth="1.4" strokeLinecap="round" />
+                      {/* Forward arm holding trekking pole */}
+                      <path d="M2.5 -23.5 L8.8 -17" fill="none" stroke="#D94545" strokeWidth="3" strokeLinecap="round" />
+                      <circle cx="9.2" cy="-16.8" r="1.9" fill="#F7C5A8" />
+                      {/* Head */}
+                      <circle cx="0.6" cy="-31.8" r="5" fill="#F7C5A8" />
+                      {/* Blue beanie with cuff */}
+                      <path d="M-4.6 -33.2 C-4.2 -38.8 5.2 -38.8 5.8 -33.2 Z" fill="#2563EB" />
+                      <rect x="-5" y="-34.2" width="11.2" height="2.8" rx="1.4" fill="#3B82F6" />
+                      <circle cx="0.6" cy="-37.8" r="1.5" fill="#1D4ED8" />
+                    </g>
                   </g>
                 </g>
-              );
-            });
+
+                {/* Goal Checkpoint Circles, Triangular Pennant Flags & Floating White Pills */}
+                {goals.map((g, idx) => {
+                  const gStats = getGoalComputedPct(g);
+                  const t = flagTs[idx];
+                  const pt = evalSummitTrail(t);
+                  const shortTitle = g.title.length > 14 ? `${g.title.slice(0, 13)}…` : g.title;
+                  const labelFull = `${gStats.pct}% · ${shortTitle}`;
+                  const pillW = Math.min(156, Math.max(108, Math.round(labelFull.length * 6.4 + 24)));
+
+                  // Keep first pill inside left margin and last pill clear of the 2027 summit flag
+                  let pillOffsetX = -pillW / 2 + 4;
+                  if (pt.x + pillOffsetX < 24) pillOffsetX = 24 - pt.x;
+                  if (pt.x + pillOffsetX + pillW > 1015) pillOffsetX = 1015 - pillW - pt.x;
+
+                  return (
+                    <g
+                      key={g.id}
+                      transform={`translate(${pt.x}, ${pt.y})`}
+                      onClick={() => setFocusedGoalId(g.id)}
+                      className="cursor-pointer group"
+                    >
+                      {/* Thin dark flagpole rising directly from the checkpoint circle */}
+                      <line
+                        x1="0"
+                        y1="-7"
+                        x2="0"
+                        y2="-44"
+                        stroke="#27344D"
+                        strokeWidth="1.9"
+                        strokeLinecap="round"
+                      />
+                      {/* Triangular colored pennant flag pointing right */}
+                      <path
+                        d="M0 -44 L29 -37.5 L0 -31 Z"
+                        fill={g.color}
+                      />
+
+                      {/* White checkpoint ring with colored border dead-center ON the trail */}
+                      <circle cx="0" cy="0" r="11" fill={g.color} opacity="0.18" />
+                      <circle cx="0" cy="0" r="7" fill="#FFFFFF" stroke={g.color} strokeWidth="3.2" />
+
+                      {/* Floating crisp white pill ("XX% · Goal title") */}
+                      <g transform={`translate(${pillOffsetX}, -74)`} filter="url(#pillShadow)">
+                        <rect
+                          x="0"
+                          y="0"
+                          width={pillW}
+                          height="24"
+                          rx="12"
+                          fill="#FFFFFF"
+                        />
+                        <text
+                          x={pillW / 2}
+                          y="15.5"
+                          textAnchor="middle"
+                          fontSize="10.5"
+                          fontWeight="600"
+                          fill="#1E293B"
+                          style={{ fontFamily: 'DM Sans, sans-serif' }}
+                        >
+                          <tspan fontWeight="800" fill="#0F172A">
+                            {gStats.pct}%
+                          </tspan>
+                          <tspan fill="#94A3B8"> · </tspan>
+                          <tspan>{shortTitle}</tspan>
+                        </text>
+                      </g>
+                    </g>
+                  );
+                })}
+              </>
+            );
           })()}
         </svg>
       </div>

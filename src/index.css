@@ -734,6 +734,22 @@ input[type="range"].softhour-slider::-webkit-slider-thumb {
   animation: catHopJoy 520ms var(--ease-out);
 }
 
+/* Mountain Hiker Gentle Uphill Stride */
+@keyframes hikerClimbBob {
+  0%, 100% {
+    transform: translateY(0px) rotate(0deg);
+  }
+  50% {
+    transform: translateY(-2.4px) rotate(1.4deg);
+  }
+}
+
+.animate-hiker-climb {
+  transform-box: fill-box;
+  transform-origin: bottom center;
+  animation: hikerClimbBob 2.2s ease-in-out infinite;
+}
+
 /* 3D Flip Cards (Trips Postcards) */
 .perspective-1000 {
   perspective: 1100px;
@@ -790,7 +806,8 @@ input[type="range"].softhour-slider::-webkit-slider-thumb {
   .animate-cat-lounge,
   .animate-cat-paw-wave,
   .animate-cat-blink,
-  .animate-cat-hop {
+  .animate-cat-hop,
+  .animate-hiker-climb {
     animation: none;
   }
 }

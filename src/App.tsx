@@ -98,6 +98,13 @@ import {
   getWeekStartKey,
 } from './utils/domain';
 import { soundEngine } from './utils/soundEngine';
+import {
+  initNativeIosBridge,
+  sendNativeLocalNotification,
+  syncNativeStatusBar,
+  triggerHapticSuccess,
+  triggerHapticTap,
+} from './utils/iosNative';
 
 function usePersistedState<T>(
   key: string,
@@ -380,6 +387,8 @@ export function App() {
 
   const enqueueReminderAlert = useCallback(
     (next: ActivityAlert) => {
+      triggerHapticTap('medium');
+      void sendNativeLocalNotification(next.title, next.subtitle || next.timeLabel);
       if (reminderSound) {
         soundEngine.playChimeAlarm();
       }
@@ -530,10 +539,12 @@ export function App() {
     };
   }, []);
 
-  // Sync HTML data-theme attribute (only Pink Soft Mocha light & Plum Night dark)
+  // Sync HTML data-theme attribute (only Pink Soft Mocha light & Plum Night dark) + native iOS StatusBar
   const resolvedTheme: ThemeMode = theme === 'plum' ? 'plum' : 'mocha';
   useEffect(() => {
     document.documentElement.setAttribute('data-theme', resolvedTheme);
+    initNativeIosBridge(resolvedTheme);
+    syncNativeStatusBar(resolvedTheme);
   }, [resolvedTheme]);
 
   // Global Ctrl+K / Cmd+K Quick Add shortcut
@@ -857,11 +868,13 @@ export function App() {
       <IosBottomNav
         activeTab={activeTab}
         onSelectTab={(t) => {
+          triggerHapticTap('light');
           setActiveTab(t);
           if (t !== 'today') setActiveLifeArea(null);
         }}
         theme={resolvedTheme}
         onToggleTheme={() => {
+          triggerHapticSuccess();
           setTheme((cur) => (cur === 'plum' ? 'mocha' : 'plum'));
         }}
         onOpenQuickAdd={() => {

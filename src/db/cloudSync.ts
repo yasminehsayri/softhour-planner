@@ -1,4 +1,5 @@
 import type { RealtimeChannel, Session } from '@supabase/supabase-js';
+import { Capacitor } from '@capacitor/core';
 import { isSupabaseConfigured, supabase } from '../lib/supabase';
 import { dbGetAllEntries, dbSet } from './softhourDB';
 
@@ -373,8 +374,11 @@ export async function sendMagicLinkEmail(email: string): Promise<{ error: string
   if (!cleaned || !cleaned.includes('@')) {
     return { error: 'Please enter a valid email address.' };
   }
-  const redirectTo =
-    typeof window !== 'undefined' ? `${window.location.origin}${window.location.pathname}` : undefined;
+  const redirectTo = Capacitor.isNativePlatform()
+    ? 'softhour://auth-callback'
+    : typeof window !== 'undefined'
+    ? `${window.location.origin}${window.location.pathname}`
+    : undefined;
 
   const { error } = await supabase.auth.signInWithOtp({
     email: cleaned,
@@ -384,6 +388,30 @@ export async function sendMagicLinkEmail(email: string): Promise<{ error: string
     },
   });
   return { error: error ? error.message : null };
+}
+
+export async function handleAuthDeepLinkUrl(urlStr: string): Promise<void> {
+  if (!supabase || !urlStr) return;
+  try {
+    const parsed = new URL(urlStr);
+    // Support PKCE (?code=...) as well as implicit hash (#access_token=...&refresh_token=...)
+    const code = parsed.searchParams.get('code');
+    if (code) {
+      await supabase.auth.exchangeCodeForSession(code);
+      return;
+    }
+    const hashParams = new URLSearchParams(parsed.hash.replace(/^#/, ''));
+    const accessToken = hashParams.get('access_token');
+    const refreshToken = hashParams.get('refresh_token');
+    if (accessToken && refreshToken) {
+      await supabase.auth.setSession({
+        access_token: accessToken,
+        refresh_token: refreshToken,
+      });
+    }
+  } catch {
+    // Ignore malformed deep links
+  }
 }
 
 export async function verifyEmailOtpCode(

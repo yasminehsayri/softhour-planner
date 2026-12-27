@@ -1,37 +1,84 @@
-name: Build iOS App (Capacitor)
+name: Build Native iOS App (.ipa)
 
 on:
   workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - 'src/**'
+      - 'public/**'
+      - 'ios/**'
+      - 'capacitor.config.ts'
+      - 'package.json'
+      - '.github/workflows/ios-build.yml'
+
+permissions:
+  contents: write
 
 jobs:
-  build-ios:
+  build-ios-ipa:
     runs-on: macos-15
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
-      - name: Install dependencies
+
+      - name: Install npm dependencies
         run: npm ci
-      - name: Build web bundle & sync Capacitor iOS
+
+      - name: Build production web bundle with Supabase config
         env:
-          VITE_SUPABASE_URL: ${{ secrets.VITE_SUPABASE_URL }}
-          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ secrets.VITE_SUPABASE_PUBLISHABLE_KEY }}
+          VITE_SUPABASE_URL: ${{ vars.VITE_SUPABASE_URL || 'https://spsstgfmzpjpcijqlkwe.supabase.co' }}
+          VITE_SUPABASE_PUBLISHABLE_KEY: ${{ vars.VITE_SUPABASE_PUBLISHABLE_KEY || 'sb_publishable_gx2QBlLYfk3Z7zJ1fF-Y5g_0jjNZ__l' }}
+        run: npm run build
+
+      - name: Sync Capacitor iOS native plugins & web assets
+        run: npx cap sync ios
+
+      - name: Compile native arm64 iOS app (unsigned for Sideloadly / AltStore)
         run: |
-          npm run build
-          npx cap sync ios
-      - name: Build unsigned iOS simulator archive
-        run: |
-          xcodebuild -project ios/App/App.xcodeproj \
+          xcodebuild \
+            -project ios/App/App.xcodeproj \
             -scheme App \
             -configuration Release \
-            -sdk iphonesimulator \
+            -sdk iphoneos \
+            -destination 'generic/platform=iOS' \
             -derivedDataPath ios/build \
             CODE_SIGNING_ALLOWED=NO \
+            CODE_SIGNING_REQUIRED=NO \
+            CODE_SIGN_IDENTITY="" \
+            DEVELOPMENT_TEAM="" \
             build
-      - name: Upload built iOS .app bundle
+
+      - name: Package SofthourPlanner.ipa
+        run: |
+          mkdir -p ios/ipa/Payload
+          cp -R ios/build/Build/Products/Release-iphoneos/App.app ios/ipa/Payload/SofthourPlanner.app
+          cd ios/ipa
+          zip -qr SofthourPlanner.ipa Payload
+          ls -lh SofthourPlanner.ipa
+
+      - name: Upload SofthourPlanner.ipa artifact
         uses: actions/upload-artifact@v4
         with:
-          name: SofthourPlanner-iOS-App
-          path: ios/build/Build/Products/Release-iphonesimulator/App.app
+          name: SofthourPlanner-iOS-IPA
+          path: ios/ipa/SofthourPlanner.ipa
+          retention-days: 90
+
+      - name: Publish latest iOS .ipa release for 1-click download
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="ios-latest"
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" ios/ipa/SofthourPlanner.ipa --clobber
+          else
+            gh release create "$TAG" ios/ipa/SofthourPlanner.ipa \
+              --title "Softhour Planner — Native iOS App (.ipa)" \
+              --notes "Unsigned native arm64 iOS .ipa synced live with your PC app via Supabase. Install on iPhone from Windows for free using Sideloadly or AltStore."
+          fi

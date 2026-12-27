@@ -673,11 +673,12 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
           </div>
         </div>
 
-        <svg
-          viewBox="0 0 1200 310"
-          preserveAspectRatio="xMidYMid slice"
-          className="w-full h-[265px] sm:h-[310px] block"
-        >
+        <div className="w-full overflow-x-auto">
+          <svg
+            viewBox="0 0 1200 310"
+            preserveAspectRatio="xMidYMid slice"
+            className="w-full min-w-[780px] md:min-w-0 h-[250px] sm:h-[310px] block"
+          >
           <defs>
             <linearGradient id="mtnSkyGrad" x1="0" y1="0" x2="0" y2="1">
               <stop offset="0%" stopColor="#6AAEE5" />
@@ -1047,6 +1048,7 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
             );
           })()}
         </svg>
+        </div>
       </div>
 
       {/* 2. FLIPPABLE 3D GOAL CARDS (FRONT = GOAL OVERVIEW, BACK = TOP TASKS + DIVE IN) */}

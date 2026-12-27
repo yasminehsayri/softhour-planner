@@ -20,6 +20,7 @@
   --accent-sage: #6f9b78;
   --shadow-card: 0 1px 2px rgba(66, 42, 40, 0.03), 0 8px 24px -12px rgba(66, 42, 40, 0.07);
   --shadow-float: 0 12px 32px -10px rgba(59, 45, 43, 0.14);
+  --ios-glass-bg: rgba(255, 253, 253, 0.84);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
@@ -44,9 +45,29 @@
   --accent-sage: #85b890;
   --shadow-card: 0 1px 2px rgba(0, 0, 0, 0.2), 0 10px 28px -12px rgba(0, 0, 0, 0.45);
   --shadow-float: 0 16px 36px -8px rgba(0, 0, 0, 0.6);
+  --ios-glass-bg: rgba(29, 22, 34, 0.86);
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* iOS Native Safe-Area & Touch Polish */
+.ios-safe-top {
+  padding-top: env(safe-area-inset-top, 0px);
+}
+
+.ios-safe-bottom {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+html,
+body {
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior-y: none;
+}
+
+main {
+  -webkit-overflow-scrolling: touch;
 }
 
 .notebook-lined-paper {

@@ -48,6 +48,8 @@ import {
   INITIAL_WEEKLY_STEPS,
 } from './data/initialData';
 import { Sidebar } from './components/Sidebar';
+import { IosBottomNav } from './components/IosBottomNav';
+import { CloudSyncModal } from './components/CloudSyncModal';
 import { HeroMeadow, getSkyModeForHour } from './components/HeroMeadow';
 import { WaterWidget } from './components/WaterWidget';
 import { MoodWidget } from './components/MoodWidget';
@@ -77,6 +79,14 @@ import { DayClosedView } from './views/DayClosedView';
 import { QuickAddModal, SettingsModal } from './components/Modals';
 import { dbClearAll, dbGet, dbSet } from './db/softhourDB';
 import {
+  getCloudSyncStatus,
+  initCloudSync,
+  pushCollectionToCloud,
+  subscribeCloudSyncStatus,
+  subscribeRemoteCollection,
+  type CloudSyncStatus,
+} from './db/cloudSync';
+import {
   DEFAULT_PRAYERS,
   addDaysToDateKey,
   computeGoalTreeProgress,
@@ -102,6 +112,7 @@ function usePersistedState<T>(
     }
   });
   const hydratedFromDbRef = useRef(false);
+  const skipNextCloudPushRef = useRef(true);
 
   // Hydrate from IndexedDB (supports large photos, book covers & 365-day logs!)
   useEffect(() => {
@@ -109,6 +120,7 @@ function usePersistedState<T>(
     dbGet<T>(key).then((stored) => {
       hydratedFromDbRef.current = true;
       if (active && stored !== undefined) {
+        skipNextCloudPushRef.current = true;
         setVal(stored);
       }
     });
@@ -117,7 +129,17 @@ function usePersistedState<T>(
     };
   }, [key]);
 
-  // Persist every update to IndexedDB + lightweight localStorage mirror
+  // Subscribe to real-time remote updates from Supabase (PC <-> iPhone live sync!)
+  useEffect(() => {
+    return subscribeRemoteCollection(key, (remoteVal) => {
+      if (remoteVal !== undefined && remoteVal !== null) {
+        skipNextCloudPushRef.current = true;
+        setVal(remoteVal as T);
+      }
+    });
+  }, [key]);
+
+  // Persist every update to IndexedDB + lightweight localStorage mirror + live cloud sync
   useEffect(() => {
     dbSet(key, val);
     try {
@@ -125,6 +147,11 @@ function usePersistedState<T>(
     } catch {
       // IndexedDB safely holds large payloads even if localStorage hits 5MB quota
     }
+    if (skipNextCloudPushRef.current) {
+      skipNextCloudPushRef.current = false;
+      return;
+    }
+    pushCollectionToCloud(key, val);
   }, [key, val]);
 
   return [val, setVal];
@@ -134,6 +161,14 @@ export function App() {
   const [todayKey] = useState(() => getTodayDateKey());
   const [activeTab, setActiveTab] = useState<TabId>('today');
   const [sidebarExpanded, setSidebarExpanded] = useState(false);
+  const [cloudSyncOpen, setCloudSyncOpen] = useState(false);
+  const [cloudSyncStatus, setCloudSyncStatus] = useState<CloudSyncStatus>(() => getCloudSyncStatus());
+
+  // Initialize Supabase Realtime Cloud Sync (PC <-> iPhone)
+  useEffect(() => {
+    initCloudSync();
+    return subscribeCloudSyncStatus(setCloudSyncStatus);
+  }, []);
   const [theme, setTheme] = usePersistedState<ThemeMode>('softhour_theme', 'mocha');
 
   // Automated Time-of-Day Sky (default ON -> morning/afternoon/sunset/moonlit night)
@@ -807,6 +842,8 @@ export function App() {
         }}
         onOpenReminders={() => setRemindersOpen(true)}
         reminderCount={customReminders.filter((r) => !r.done).length}
+        onOpenCloudSync={() => setCloudSyncOpen(true)}
+        cloudSyncStatus={cloudSyncStatus}
         onOpenSettings={() => setSettingsOpen(true)}
         onOpenCloseDay={() => setEodOpen(true)}
         activeLifeArea={activeLifeArea}
@@ -816,8 +853,34 @@ export function App() {
         }}
       />
 
+      {/* Native iOS Mobile Top Header + Bottom Tab Bar + "More" Sheet */}
+      <IosBottomNav
+        activeTab={activeTab}
+        onSelectTab={(t) => {
+          setActiveTab(t);
+          if (t !== 'today') setActiveLifeArea(null);
+        }}
+        theme={resolvedTheme}
+        onToggleTheme={() => {
+          setTheme((cur) => (cur === 'plum' ? 'mocha' : 'plum'));
+        }}
+        onOpenQuickAdd={() => {
+          setQuickAddMode('habit');
+          setQuickAddOpen(true);
+        }}
+        onOpenReminders={() => setRemindersOpen(true)}
+        reminderCount={customReminders.filter((r) => !r.done).length}
+        onOpenCloseDay={() => setEodOpen(true)}
+        onOpenSettings={() => setSettingsOpen(true)}
+        onOpenCloudSync={() => setCloudSyncOpen(true)}
+        cloudSyncStatus={cloudSyncStatus}
+      />
+
       {/* Main Scrollable Canvas */}
-      <main ref={mainScrollRef} className="flex-1 h-full overflow-y-auto px-5 sm:px-7 py-5">
+      <main
+        ref={mainScrollRef}
+        className="flex-1 h-full overflow-y-auto px-3.5 sm:px-6 md:px-7 pt-[68px] md:pt-5 pb-28 md:pb-5"
+      >
         <div className="max-w-[1260px] mx-auto pb-24">
           {activeTab === 'today' && (
             <div className="space-y-4">
@@ -1742,6 +1805,13 @@ export function App() {
           ])
         }
         onPourWater={() => updateWater(waterGlasses + 1)}
+      />
+
+      {/* Cloud Sync Modal (Supabase Magic Link & Real-Time PC <-> iPhone Sync) */}
+      <CloudSyncModal
+        open={cloudSyncOpen}
+        status={cloudSyncStatus}
+        onClose={() => setCloudSyncOpen(false)}
       />
 
       {/* Settings Modal (Light / Dark Mode) */}

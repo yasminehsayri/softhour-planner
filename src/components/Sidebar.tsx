@@ -5,6 +5,8 @@ import {
   ChevronDown,
   ChevronsLeft,
   ChevronsRight,
+  Cloud,
+  CloudOff,
   Compass,
   FileText,
   Flower2,
@@ -24,6 +26,7 @@ import {
   Wallet,
 } from 'lucide-react';
 import type { TabId, ThemeMode } from '../types';
+import type { CloudSyncStatus } from '../db/cloudSync';
 import { LIFE_AREAS } from '../data/initialData';
 
 interface SidebarProps {
@@ -36,6 +39,8 @@ interface SidebarProps {
   onOpenQuickAdd: () => void;
   onOpenReminders: () => void;
   reminderCount: number;
+  onOpenCloudSync: () => void;
+  cloudSyncStatus: CloudSyncStatus;
   onOpenSettings: () => void;
   onOpenCloseDay: () => void;
   activeLifeArea: string | null;
@@ -67,16 +72,19 @@ export const Sidebar: React.FC<SidebarProps> = ({
   onOpenQuickAdd,
   onOpenReminders,
   reminderCount,
+  onOpenCloudSync,
+  cloudSyncStatus,
   onOpenSettings,
   onOpenCloseDay,
   activeLifeArea,
   onSelectLifeArea,
 }) => {
   const [areasOpen, setAreasOpen] = useState(false);
+  const isCloudConnected = Boolean(cloudSyncStatus.userId);
 
   return (
     <aside
-      className="flex flex-col shrink-0 h-full select-none transition-all duration-300 ease-out"
+      className="hidden md:flex flex-col shrink-0 h-full select-none transition-all duration-300 ease-out"
       style={{
         width: expanded ? 214 : 60,
         backgroundColor: 'var(--bg-sidebar)',
@@ -243,11 +251,61 @@ export const Sidebar: React.FC<SidebarProps> = ({
         </div>
       </nav>
 
-      {/* Bottom Close Day, Settings & Theme */}
+      {/* Bottom Cloud Sync, Reminders, Close Day, Settings & Theme */}
       <div
         className={`pt-2 pb-3 space-y-0.5 ${expanded ? 'px-2.5' : 'px-2'}`}
         style={{ borderTop: '1px solid var(--border-subtle)' }}
       >
+        <button
+          type="button"
+          onClick={onOpenCloudSync}
+          title={
+            isCloudConnected
+              ? `Cloud Sync Live (${cloudSyncStatus.userEmail || 'Synced'})`
+              : 'Sign in to sync PC & iPhone live'
+          }
+          className={`w-full flex items-center transition-colors hover:bg-[var(--bg-hover)] cursor-pointer ${
+            expanded ? 'justify-between px-2.5 py-1.5 rounded-xl' : 'justify-center py-1.5 rounded-xl'
+          }`}
+          style={{
+            color: isCloudConnected ? 'var(--accent-sage)' : 'var(--accent-blue)',
+          }}
+        >
+          <span className="flex items-center gap-2.5">
+            <span className="relative w-6 h-6 flex items-center justify-center shrink-0">
+              {cloudSyncStatus.mode === 'offline' ? (
+                <CloudOff size={14} strokeWidth={2} />
+              ) : (
+                <Cloud size={14} strokeWidth={2} />
+              )}
+              {isCloudConnected && (
+                <span
+                  className="absolute top-0.5 right-0.5 w-2 h-2 rounded-full"
+                  style={{ backgroundColor: 'var(--accent-sage)' }}
+                />
+              )}
+            </span>
+            {expanded && (
+              <span className="text-[12.5px] font-semibold">
+                {isCloudConnected ? 'iPhone Sync' : 'Cloud Sync'}
+              </span>
+            )}
+          </span>
+          {expanded && (
+            <span
+              className="px-1.5 py-0.5 rounded-full text-[9.5px] font-bold"
+              style={{
+                backgroundColor: isCloudConnected
+                  ? 'rgba(111, 155, 120, 0.16)'
+                  : 'var(--bg-card-soft)',
+                color: isCloudConnected ? 'var(--accent-sage)' : 'var(--ink-secondary)',
+              }}
+            >
+              {isCloudConnected ? 'Live' : 'Off'}
+            </span>
+          )}
+        </button>
+
         <button
           type="button"
           onClick={onOpenReminders}

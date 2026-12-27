@@ -180,6 +180,33 @@ const SUMMIT_TRAIL_PATH_D = [
   `C${TRAIL_SEG_B[1].x} ${TRAIL_SEG_B[1].y} ${TRAIL_SEG_B[2].x} ${TRAIL_SEG_B[2].y} ${TRAIL_SEG_B[3].x} ${TRAIL_SEG_B[3].y}`,
 ].join(' ');
 
+// Mobile Portrait Trail (viewBox 420x255) — shows 100% of the mountain from 0% to 2027 on iPhone with zero cut-off!
+const MOBILE_TRAIL_A: [Pt, Pt, Pt, Pt] = [
+  { x: -8, y: 224 },
+  { x: 74, y: 196 },
+  { x: 142, y: 190 },
+  { x: 206, y: 152 },
+];
+
+const MOBILE_TRAIL_B: [Pt, Pt, Pt, Pt] = [
+  { x: 206, y: 152 },
+  { x: 270, y: 114 },
+  { x: 320, y: 112 },
+  { x: 368, y: 58 },
+];
+
+function evalMobileTrail(tRaw: number): Pt {
+  const t = Math.max(0, Math.min(1, tRaw));
+  if (t <= 0.5) return evalCubicBezier(MOBILE_TRAIL_A, t * 2);
+  return evalCubicBezier(MOBILE_TRAIL_B, (t - 0.5) * 2);
+}
+
+const MOBILE_TRAIL_PATH_D = [
+  `M${MOBILE_TRAIL_A[0].x} ${MOBILE_TRAIL_A[0].y}`,
+  `C${MOBILE_TRAIL_A[1].x} ${MOBILE_TRAIL_A[1].y} ${MOBILE_TRAIL_A[2].x} ${MOBILE_TRAIL_A[2].y} ${MOBILE_TRAIL_A[3].x} ${MOBILE_TRAIL_A[3].y}`,
+  `C${MOBILE_TRAIL_B[1].x} ${MOBILE_TRAIL_B[1].y} ${MOBILE_TRAIL_B[2].x} ${MOBILE_TRAIL_B[2].y} ${MOBILE_TRAIL_B[3].x} ${MOBILE_TRAIL_B[3].y}`,
+].join(' ');
+
 export const GoalsView: React.FC<GoalsViewProps> = ({
   goals,
   trips,
@@ -664,20 +691,222 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         }}
       >
         {/* Top-Left Floating Progress Pill (matches "XX% of the way up") */}
-        <div className="absolute top-4 left-5 z-10 flex items-center gap-2 pointer-events-none">
-          <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-white/95 backdrop-blur-xs shadow-sm border border-white/80">
-            <Mountain size={14} strokeWidth={2.2} className="text-[#27344D]" />
-            <span className="text-[12.5px] font-bold text-[#1E293B] tabular-nums">
+        <div className="absolute top-3 left-3 sm:top-4 sm:left-5 z-10 flex items-center gap-2 pointer-events-none">
+          <div className="inline-flex items-center gap-1.5 sm:gap-2 px-3 sm:px-3.5 py-1 sm:py-1.5 rounded-full bg-white/95 backdrop-blur-xs shadow-sm border border-white/80">
+            <Mountain size={13} strokeWidth={2.2} className="text-[#27344D]" />
+            <span className="text-[11.5px] sm:text-[12.5px] font-bold text-[#1E293B] tabular-nums">
               {avgClimbPct}% of the way up
             </span>
           </div>
         </div>
 
-        <div className="w-full overflow-x-auto">
+        {/* MOBILE 100%-COMPLETE PROGRESS MOUNTAIN (0% -> Hiker -> All Flags -> 2027 Summit Visible at Once!) */}
+        <div className="md:hidden w-full">
+          {(() => {
+            const entries = goals
+              .map((goal, originalIdx) => ({
+                goal,
+                stats: getGoalComputedPct(goal),
+                originalIdx,
+              }))
+              .sort((a, b) => a.stats.pct - b.stats.pct || a.originalIdx - b.originalIdx);
+
+            const MIN_T = 0.09;
+            const MAX_T = 0.88;
+            const rawTs = entries.map((e) => MIN_T + (e.stats.pct / 100) * (MAX_T - MIN_T));
+            const placedTs = [...rawTs];
+            const minGap = entries.length > 1 ? Math.min(0.11, (MAX_T - MIN_T) / (entries.length * 1.15)) : 0;
+
+            for (let iter = 0; iter < 16; iter++) {
+              for (let i = 0; i < placedTs.length - 1; i++) {
+                const diff = placedTs[i + 1] - placedTs[i];
+                if (diff < minGap) {
+                  const push = (minGap - diff) / 2;
+                  placedTs[i] = Math.max(MIN_T, placedTs[i] - push);
+                  placedTs[i + 1] = Math.min(MAX_T, placedTs[i + 1] + push);
+                }
+              }
+              for (let i = 0; i < placedTs.length; i++) {
+                placedTs[i] += (rawTs[i] - placedTs[i]) * 0.14;
+                placedTs[i] = Math.max(MIN_T, Math.min(MAX_T, placedTs[i]));
+              }
+            }
+            for (let i = 1; i < placedTs.length; i++) {
+              if (placedTs[i] < placedTs[i - 1] + minGap) {
+                placedTs[i] = Math.min(MAX_T, placedTs[i - 1] + minGap);
+              }
+            }
+            for (let i = placedTs.length - 2; i >= 0; i--) {
+              if (placedTs[i] > placedTs[i + 1] - minGap) {
+                placedTs[i] = Math.max(MIN_T, placedTs[i + 1] - minGap);
+              }
+            }
+
+            const targetHikerT = MIN_T + (avgClimbPct / 100) * (MAX_T - MIN_T);
+            let hikerT = targetHikerT;
+            if (placedTs.some((ft) => Math.abs(ft - hikerT) < 0.055)) {
+              const gaps: number[] = [];
+              if (placedTs.length > 0 && placedTs[0] > 0.14) gaps.push(Math.max(0.07, placedTs[0] - 0.06));
+              for (let i = 0; i < placedTs.length - 1; i++) {
+                if (placedTs[i + 1] - placedTs[i] >= 0.085) {
+                  gaps.push((placedTs[i] + placedTs[i + 1]) / 2);
+                }
+              }
+              if (placedTs.length > 0 && placedTs[placedTs.length - 1] < 0.87) {
+                gaps.push(Math.min(0.92, placedTs[placedTs.length - 1] + 0.06));
+              }
+              if (gaps.length > 0) {
+                hikerT = gaps.reduce((best, cand) =>
+                  Math.abs(cand - targetHikerT) < Math.abs(best - targetHikerT) ? cand : best
+                );
+              }
+            }
+            const hikerPt = evalMobileTrail(hikerT);
+
+            return (
+              <>
+                <svg viewBox="0 0 420 255" className="w-full h-auto block">
+                  <defs>
+                    <linearGradient id="mtnSkyMobile" x1="0" y1="0" x2="0" y2="1">
+                      <stop offset="0%" stopColor="#6AAEE5" />
+                      <stop offset="55%" stopColor="#94C5ED" />
+                      <stop offset="100%" stopColor="#B8DAF3" />
+                    </linearGradient>
+                    <linearGradient id="mtnHeroMobile" x1="0" y1="0" x2="0.15" y2="1">
+                      <stop offset="0%" stopColor="#7789AE" />
+                      <stop offset="100%" stopColor="#5D6E91" />
+                    </linearGradient>
+                  </defs>
+
+                  <rect x="0" y="0" width="420" height="255" fill="url(#mtnSkyMobile)" />
+
+                  {/* Clouds */}
+                  <g className="animate-cloud" opacity="0.9">
+                    <ellipse cx="18" cy="86" rx="28" ry="12" fill="#FFFFFF" />
+                    <circle cx="34" cy="80" r="12" fill="#FFFFFF" />
+                  </g>
+                  <g className="animate-cloud" style={{ animationDelay: '-4s' }} opacity="0.88">
+                    <ellipse cx="206" cy="96" rx="32" ry="11" fill="#FFFFFF" />
+                    <circle cx="195" cy="88" r="13" fill="#FFFFFF" />
+                    <circle cx="215" cy="87" r="14" fill="#FFFFFF" />
+                  </g>
+
+                  {/* Distant pale left peak */}
+                  <path d="M0 230 L40 165 L125 112 L215 198 L215 255 L0 255 Z" fill="#9BBAD3" opacity="0.72" />
+
+                  {/* Grand Mountain rising smoothly bottom-left -> upper-right summit */}
+                  <path d="M0 255 L28 214 L368 46 L420 116 L420 255 Z" fill="url(#mtnHeroMobile)" />
+                  <path d="M368 46 L385 116 L402 255 L420 255 L420 116 Z" fill="#556689" opacity="0.38" />
+
+                  {/* Snow cap */}
+                  <path d="M368 46 L320 70 Q338 82 354 75 Q370 88 386 78 Q398 86 410 82 Z" fill="#FFFFFF" />
+                  <path d="M368 46 L374 79 Q388 78 410 82 Z" fill="#E3EDF7" opacity="0.88" />
+
+                  {/* Green meadow hills */}
+                  <path d="M0 212 Q140 228 280 224 T420 214 L420 255 L0 255 Z" fill="#72A964" />
+                  <path d="M0 232 Q180 242 320 236 T420 230 L420 255 L0 255 Z" fill="#639857" />
+
+                  {/* Single Winding Paved Trail */}
+                  <path d={MOBILE_TRAIL_PATH_D} fill="none" stroke="rgba(30,41,59,0.14)" strokeWidth="10" strokeLinecap="round" />
+                  <path d={MOBILE_TRAIL_PATH_D} fill="none" stroke="#D6E2F2" strokeWidth="7.5" strokeLinecap="round" />
+                  <path d={MOBILE_TRAIL_PATH_D} fill="none" stroke="#FFFFFF" strokeWidth="1.9" strokeDasharray="5 5" strokeLinecap="round" />
+
+                  {/* Summit 2027 + Yellow Flag */}
+                  <g transform="translate(368, 46)">
+                    <line x1="0" y1="0" x2="0" y2="-28" stroke="#1E293B" strokeWidth="2.1" strokeLinecap="round" />
+                    <path d="M0 -27 L32 -20 L0 -13 Z" fill="#F4C13A" />
+                    <text x="-7" y="-17" textAnchor="end" fontSize="12" fontWeight="800" fill="#1E293B" style={{ fontFamily: 'Outfit, sans-serif' }}>
+                      2027
+                    </text>
+                  </g>
+
+                  {/* Animated Climbing Hiker ON the trail */}
+                  <g transform={`translate(${hikerPt.x}, ${hikerPt.y})`} pointerEvents="none">
+                    <g className="animate-hiker-climb">
+                      <g transform="scale(0.95)">
+                        <ellipse cx="1" cy="0" rx="8.5" ry="2.2" fill="rgba(30,41,59,0.22)" />
+                        <line x1="8" y1="-16" x2="14.5" y2="-0.5" stroke="#334155" strokeWidth="1.7" strokeLinecap="round" />
+                        <path d="M-2 -13 L-6.2 -5 L-8.5 -1" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                        <path d="M1 -13 L5.2 -7.5 L4.2 -1.2" fill="none" stroke="#1E293B" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+                        <rect x="-11" y="-25.5" width="7.2" height="12.5" rx="3" fill="#F5C439" stroke="#D99B16" strokeWidth="0.9" />
+                        <path d="M-4 -25.5 C-3 -27.2 3 -27.2 4.4 -24.8 L5 -13.8 C5 -12.2 -3.6 -12.2 -4 -14 Z" fill="#E95757" />
+                        <path d="M2.2 -22.5 L8.2 -16" fill="none" stroke="#D94545" strokeWidth="2.8" strokeLinecap="round" />
+                        <circle cx="0.6" cy="-30.5" r="4.6" fill="#F7C5A8" />
+                        <path d="M-4.2 -31.8 C-3.8 -37 4.8 -37 5.4 -31.8 Z" fill="#2563EB" />
+                        <rect x="-4.6" y="-32.8" width="10.4" height="2.5" rx="1.2" fill="#3B82F6" />
+                      </g>
+                    </g>
+                  </g>
+
+                  {/* Percentage-sorted Goal Flags (compact % badges so ALL fit cleanly on 390px!) */}
+                  {entries.map((entry, idx) => {
+                    const pt = evalMobileTrail(placedTs[idx]);
+                    const poleH = idx % 2 === 0 ? 30 : 48;
+                    const pillY = -poleH - 22;
+                    return (
+                      <g
+                        key={entry.goal.id}
+                        transform={`translate(${pt.x}, ${pt.y})`}
+                        onClick={() => setFocusedGoalId(entry.goal.id)}
+                        className="cursor-pointer"
+                      >
+                        <line x1="0" y1="-5" x2="0" y2={-poleH} stroke="#27344D" strokeWidth="1.6" strokeLinecap="round" />
+                        <path d={`M0 ${-poleH} L20 ${-poleH + 5} L0 ${-poleH + 10} Z`} fill={entry.goal.color} />
+                        <circle cx="0" cy="0" r="8" fill={entry.goal.color} opacity="0.2" />
+                        <circle cx="0" cy="0" r="5.2" fill="#FFFFFF" stroke={entry.goal.color} strokeWidth="2.5" />
+                        <g transform={`translate(-18, ${pillY})`}>
+                          <rect x="0" y="0" width="36" height="17" rx="8.5" fill="#FFFFFF" />
+                          <text
+                            x="18"
+                            y="11.5"
+                            textAnchor="middle"
+                            fontSize="9"
+                            fontWeight="800"
+                            fill="#0F172A"
+                            style={{ fontFamily: 'DM Sans, sans-serif' }}
+                          >
+                            {entry.stats.pct}%
+                          </text>
+                        </g>
+                      </g>
+                    );
+                  })}
+                </svg>
+
+                {/* Compact Tappable Goal Chips Strip right under Mobile Mountain */}
+                <div
+                  className="flex flex-wrap gap-1.5 px-3 py-2.5"
+                  style={{ backgroundColor: 'var(--bg-card)', borderTop: '1px solid var(--border-subtle)' }}
+                >
+                  {entries.map(({ goal: g, stats: gStats }) => (
+                    <button
+                      key={g.id}
+                      type="button"
+                      onClick={() => setFocusedGoalId(g.id)}
+                      className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-semibold cursor-pointer active:scale-95 transition-transform"
+                      style={{
+                        backgroundColor: 'var(--bg-card-soft)',
+                        color: 'var(--ink-primary)',
+                        border: '1px solid var(--border-subtle)',
+                      }}
+                    >
+                      <span className="w-2 h-2 rounded-full shrink-0" style={{ backgroundColor: g.color }} />
+                      <span className="font-bold tabular-nums">{gStats.pct}%</span>
+                      <span className="truncate max-w-[115px]">{g.title}</span>
+                    </button>
+                  ))}
+                </div>
+              </>
+            );
+          })()}
+        </div>
+
+        {/* DESKTOP PANORAMIC PROGRESS MOUNTAIN (Full Width Edge-to-Edge!) */}
+        <div className="hidden md:block w-full">
           <svg
             viewBox="0 0 1200 310"
             preserveAspectRatio="xMidYMid slice"
-            className="w-full min-w-[780px] md:min-w-0 h-[250px] sm:h-[310px] block"
+            className="w-full h-[310px] block"
           >
           <defs>
             <linearGradient id="mtnSkyGrad" x1="0" y1="0" x2="0" y2="1">

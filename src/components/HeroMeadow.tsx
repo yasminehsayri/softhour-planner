@@ -461,18 +461,18 @@ export const HeroMeadow: React.FC<HeroMeadowProps> = ({
         })}
       </svg>
 
-      {/* Top-Left Live Greeting, Clock & Bloom Count */}
-      <div className="relative z-10 flex items-start justify-between p-6">
-        <div>
+      {/* Live Greeting, Clock, Streak & Automated Time-of-Day Switcher */}
+      <div className="relative z-10 flex flex-col sm:flex-row sm:items-start sm:justify-between gap-3 p-4 sm:p-6">
+        <div className="min-w-0">
           <h1
-            className="font-serif-display text-[42px] leading-[1.02] tracking-tight"
+            className="font-serif-display text-[29px] sm:text-[42px] leading-[1.04] tracking-tight"
             style={{ color: cfg.textDark ? '#322926' : '#FBF5F2' }}
           >
             {cfg.greeting}, {userName}
           </h1>
           <p
-            className="mt-1.5 text-[13px] font-medium flex flex-wrap items-center gap-1.5 tabular-nums"
-            style={{ color: cfg.textDark ? 'rgba(50,41,38,0.78)' : 'rgba(251,245,242,0.86)' }}
+            className="mt-1 text-[11.5px] sm:text-[13px] font-medium flex flex-wrap items-center gap-x-1.5 gap-y-0.5 tabular-nums"
+            style={{ color: cfg.textDark ? 'rgba(50,41,38,0.82)' : 'rgba(251,245,242,0.88)' }}
           >
             <span>{formattedDate}</span>
             <span>·</span>
@@ -486,38 +486,38 @@ export const HeroMeadow: React.FC<HeroMeadowProps> = ({
           </p>
         </div>
 
-        {/* Top-Right Glass Pills & Automated Time-of-Day Switcher */}
-        <div className="flex flex-col items-end gap-2">
-          <div className="flex items-center gap-2">
+        {/* Glass Pills & Automated Time-of-Day Switcher */}
+        <div className="flex flex-wrap sm:flex-col items-center sm:items-end gap-1.5 sm:gap-2 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2">
             <div
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold backdrop-blur-md"
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12px] font-semibold backdrop-blur-md whitespace-nowrap"
               style={{
-                backgroundColor: 'rgba(255, 252, 250, 0.82)',
+                backgroundColor: 'rgba(255, 252, 250, 0.85)',
                 color: '#473934',
                 boxShadow: '0 2px 10px rgba(45, 32, 24, 0.08)',
               }}
             >
-              <Flame size={13} className="text-[#D47A59]" />
-              <span>{streakDays} days</span>
+              <Flame size={12} className="text-[#D47A59]" />
+              <span>{streakDays}d</span>
             </div>
             <div
-              className="flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[12px] font-semibold backdrop-blur-md tabular-nums"
+              className="flex items-center gap-1 px-2.5 sm:px-3 py-1 sm:py-1.5 rounded-full text-[11px] sm:text-[12px] font-semibold backdrop-blur-md tabular-nums whitespace-nowrap"
               style={{
-                backgroundColor: 'rgba(255, 252, 250, 0.82)',
+                backgroundColor: 'rgba(255, 252, 250, 0.85)',
                 color: '#473934',
                 boxShadow: '0 2px 10px rgba(45, 32, 24, 0.08)',
               }}
             >
-              <Sparkles size={13} className="text-[#C96A7A]" />
-              <span>{xpToday} XP today</span>
+              <Sparkles size={12} className="text-[#C96A7A]" />
+              <span>{xpToday} XP</span>
             </div>
           </div>
 
           {/* Auto + 4-Way Sky Switcher */}
           <div
-            className="flex items-center gap-1 p-1 rounded-full backdrop-blur-md"
+            className="flex items-center gap-0.5 sm:gap-1 p-0.5 sm:p-1 rounded-full backdrop-blur-md"
             style={{
-              backgroundColor: 'rgba(255, 252, 250, 0.78)',
+              backgroundColor: 'rgba(255, 252, 250, 0.82)',
               boxShadow: '0 2px 10px rgba(45, 32, 24, 0.08)',
             }}
           >
@@ -525,13 +525,13 @@ export const HeroMeadow: React.FC<HeroMeadowProps> = ({
               type="button"
               onClick={() => onToggleAutoSky(true)}
               title="Automatically follow your local clock"
-              className="px-2.5 h-7 rounded-full flex items-center gap-1 text-[11px] font-semibold transition-all cursor-pointer"
+              className="px-2 sm:px-2.5 h-6 sm:h-7 rounded-full flex items-center gap-1 text-[10.5px] sm:text-[11px] font-semibold transition-all cursor-pointer"
               style={{
                 backgroundColor: autoSky ? '#3B2F2A' : 'transparent',
                 color: autoSky ? '#FFFFFF' : '#7D6F6A',
               }}
             >
-              <Clock size={11} />
+              <Clock size={10} />
               <span>Auto</span>
             </button>
 
@@ -554,14 +554,14 @@ export const HeroMeadow: React.FC<HeroMeadowProps> = ({
                   }}
                   title={label}
                   aria-label={label}
-                  className="w-7 h-7 rounded-full flex items-center justify-center transition-all cursor-pointer"
+                  className="w-6 h-6 sm:w-7 sm:h-7 rounded-full flex items-center justify-center transition-all cursor-pointer"
                   style={{
                     backgroundColor: active ? '#FFFFFF' : 'transparent',
                     color: active ? '#3B2F2A' : '#7D6F6A',
                     boxShadow: active ? '0 1px 4px rgba(0,0,0,0.14)' : 'none',
                   }}
                 >
-                  <Icon size={13} />
+                  <Icon size={12} />
                 </button>
               );
             })}

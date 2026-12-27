@@ -664,14 +664,86 @@ export const VisionBoardView: React.FC<VisionBoardViewProps> = ({
         </form>
       )}
 
-      {/* FREEFORM CANVA-STYLE INTERACTIVE CANVAS */}
+      {/* MOBILE FULL-WIDTH POLAROID BOARD (100% Complete, Zero Off-Screen Cropping on iPhone!) */}
+      <div
+        className="md:hidden grid grid-cols-1 gap-4 p-4 rounded-[26px]"
+        style={{
+          backgroundColor: activeSurface.bg,
+          backgroundImage: activeSurface.bgImage,
+          backgroundSize: surface === 'grid' ? '28px 28px' : '18px 18px',
+          border: `1px solid ${activeSurface.border}`,
+        }}
+      >
+        {cards.map((card) => (
+          <div
+            key={card.id}
+            className="relative bg-[#FFFDFB] p-3.5 rounded-2xl shadow-md"
+            style={{ border: '1px solid #EFE7E2' }}
+          >
+            {card.type === 'quote' ? (
+              <div className="py-5 px-3 text-center flex flex-col items-center">
+                <span className="w-2.5 h-2.5 rounded-full bg-[#D9B6A3] mb-3" />
+                <textarea
+                  rows={2}
+                  value={card.quoteText || ''}
+                  onChange={(e) => onUpdateCard(card.id, { quoteText: e.target.value })}
+                  aria-label="Edit quote text"
+                  className="w-full bg-transparent text-center font-serif-display text-[21px] leading-snug text-[#3B2F2A] outline-none resize-none"
+                />
+              </div>
+            ) : (
+              <>
+                <DreamPhotoFrame
+                  card={card}
+                  onUpdateUrl={(url, nextSeed) =>
+                    onUpdateCard(card.id, {
+                      seed: nextSeed,
+                      imageUrl: url || undefined,
+                    })
+                  }
+                />
+                <div className="mt-2.5 flex items-center gap-2">
+                  <input
+                    value={card.caption || ''}
+                    onChange={(e) => onUpdateCard(card.id, { caption: e.target.value })}
+                    aria-label="Edit dream caption"
+                    className="flex-1 bg-transparent font-serif-display text-[16px] text-[#4A3D37] outline-none"
+                  />
+                  <label
+                    title="Replace photo"
+                    className="w-8 h-8 rounded-full flex items-center justify-center bg-[#F6ECE7] text-[#4A3D37] cursor-pointer shrink-0"
+                  >
+                    <Upload size={13} />
+                    <input
+                      type="file"
+                      accept="image/*"
+                      onChange={(e) => handleReplaceCardPhoto(card.id, e)}
+                      className="hidden"
+                    />
+                  </label>
+                </div>
+              </>
+            )}
+            <button
+              type="button"
+              onClick={() => onDeleteCard(card.id)}
+              aria-label="Delete card"
+              className="absolute top-2.5 right-2.5 w-7 h-7 rounded-full flex items-center justify-center bg-white/90 text-red-500 shadow-xs cursor-pointer"
+            >
+              <Trash2 size={13} />
+            </button>
+          </div>
+        ))}
+      </div>
+
+      {/* DESKTOP FREEFORM CANVA-STYLE INTERACTIVE CANVAS */}
       <div
         ref={canvasRef}
         onClick={() => setSelectedId(null)}
         onPointerMove={handlePointerMove}
         onPointerUp={handlePointerUp}
         onPointerCancel={handlePointerUp}
-        className="relative w-full rounded-[26px] overflow-hidden select-none touch-none transition-colors duration-300"
+        className="hidden md:block relative w-full rounded-[26px] overflow-hidden select-none touch-none transition-colors duration-300"
         style={{
           height: canvasHeight,
           backgroundColor: activeSurface.bg,

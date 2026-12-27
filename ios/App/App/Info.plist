@@ -48,6 +48,8 @@
 	</array>
 	<key>UIViewControllerBasedStatusBarAppearance</key>
 	<true/>
+	<key>UIStatusBarStyle</key>
+	<string>UIStatusBarStyleDarkContent</string>
 	<key>NSCameraUsageDescription</key>
 	<string>Softhour Planner uses your camera for the Prayer Mat scanner and custom Vision Board photos.</string>
 	<key>NSPhotoLibraryUsageDescription</key>

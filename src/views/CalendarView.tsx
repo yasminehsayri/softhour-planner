@@ -93,7 +93,9 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
   onUpdateEvent,
   onDeleteEvent,
 }) => {
-  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'agenda'>('week');
+  const [viewMode, setViewMode] = useState<'day' | 'week' | 'month' | 'agenda'>(() =>
+    typeof window !== 'undefined' && window.innerWidth < 768 ? 'day' : 'week'
+  );
   const [weekOffset, setWeekOffset] = useState(0);
   const [monthOffset, setMonthOffset] = useState(0);
   const [selectedDayIdx, setSelectedDayIdx] = useState(() => {
@@ -494,7 +496,7 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
           {/* Day Picker Strip + Hourly Timeline (8 cols) */}
           <div className="soft-card overflow-hidden lg:col-span-8">
             <div
-              className="flex items-center justify-between gap-1.5 px-4 py-3 overflow-x-auto"
+              className="grid grid-cols-7 gap-1 px-2.5 sm:px-4 py-2.5"
               style={{ borderBottom: '1px solid var(--border-subtle)' }}
             >
               {days.map((d, idx) => {
@@ -504,14 +506,17 @@ export const CalendarView: React.FC<CalendarViewProps> = ({
                     key={`${d.label}-${d.num}`}
                     type="button"
                     onClick={() => setSelectedDayIdx(idx)}
-                    className="flex-1 min-w-[68px] py-1.5 px-2 rounded-2xl flex flex-col items-center gap-0.5 cursor-pointer transition-colors"
+                    className="py-1.5 px-1 rounded-2xl flex flex-col items-center gap-0.5 cursor-pointer transition-colors"
                     style={{
                       backgroundColor: active ? 'var(--accent-rose)' : 'transparent',
                       color: active ? '#FFFFFF' : 'var(--ink-primary)',
                     }}
                   >
-                    <span className="text-[10.5px] font-semibold uppercase opacity-80">{d.label}</span>
-                    <span className="text-[14px] font-bold tabular-nums">{d.num}</span>
+                    <span className="text-[9.5px] sm:text-[10.5px] font-semibold uppercase opacity-80">
+                      <span className="sm:hidden">{d.label.slice(0, 1)}</span>
+                      <span className="hidden sm:inline">{d.label}</span>
+                    </span>
+                    <span className="text-[13px] sm:text-[14px] font-bold tabular-nums">{d.num}</span>
                   </button>
                 );
               })}

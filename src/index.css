@@ -60,6 +60,26 @@
   padding-bottom: env(safe-area-inset-bottom, 0px);
 }
 
+.ios-main-pad {
+  padding-top: calc(env(safe-area-inset-top, 0px) + 64px);
+  padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 96px);
+}
+
+.ios-cat-pos {
+  bottom: calc(env(safe-area-inset-bottom, 0px) + 56px);
+}
+
+@media (min-width: 768px) {
+  .ios-main-pad {
+    padding-top: 20px;
+    padding-bottom: 24px;
+  }
+
+  .ios-cat-pos {
+    bottom: 4px;
+  }
+}
+
 html,
 body {
   -webkit-tap-highlight-color: transparent;

@@ -29,8 +29,8 @@ export function triggerHapticSuccess(): void {
 export function syncNativeStatusBar(theme: ThemeMode): void {
   if (!Capacitor.isNativePlatform()) return;
   void StatusBar.setStyle({
-    // In Capacitor StatusBar: Style.Light = light text (for dark Plum Night), Style.Dark = dark text (for light Mocha)
-    style: theme === 'plum' ? Style.Light : Style.Dark,
+    // In Capacitor StatusBar: Style.Dark = light text for dark backgrounds; Style.Light = dark text for light backgrounds
+    style: theme === 'plum' ? Style.Dark : Style.Light,
   }).catch(() => {});
 }
 

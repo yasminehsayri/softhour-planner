@@ -187,8 +187,8 @@ export const SelfCareView: React.FC<SelfCareViewProps> = ({
           </p>
         </div>
 
-        <div className="overflow-x-auto pb-2">
-          <div className="grid min-w-[960px] grid-cols-7 gap-2.5">
+        <div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-7 gap-2.5">
             {WEEK_DAYS.map((day) => {
               const isToday = day === todayWeekday;
               const tasks = selfCare.weeklyTasks[day] || [];

@@ -892,7 +892,7 @@ export function App() {
       {/* Main Scrollable Canvas */}
       <main
         ref={mainScrollRef}
-        className="flex-1 h-full overflow-y-auto px-3.5 sm:px-6 md:px-7 pt-[68px] md:pt-5 pb-28 md:pb-5"
+        className="flex-1 h-full overflow-y-auto overflow-x-hidden px-3.5 sm:px-6 md:px-7 ios-main-pad"
       >
         <div className="max-w-[1260px] mx-auto pb-24">
           {activeTab === 'today' && (

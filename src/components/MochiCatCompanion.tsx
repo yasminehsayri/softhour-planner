@@ -829,7 +829,7 @@ export const MochiCatCompanion: React.FC<MochiCatCompanionProps> = ({
 
   return (
     <div
-      className="no-print pointer-events-none fixed bottom-[64px] md:bottom-1 left-0 z-30"
+      className="no-print pointer-events-none fixed left-0 z-30 ios-cat-pos origin-bottom-left scale-[0.74] md:scale-100"
       style={{ transform: `translate3d(${posX}px, 0, 0)` }}
     >
       {/* Reminder Speech Popover */}

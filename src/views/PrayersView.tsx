@@ -411,46 +411,60 @@ export const PrayersView: React.FC<PrayersViewProps> = ({
           </p>
         </div>
 
-        <div className="overflow-x-auto">
-          <table className="w-full min-w-[520px] border-collapse text-left">
-            <thead>
-              <tr style={{ borderBottom: '1px solid var(--border-subtle)', color: 'var(--ink-secondary)' }} className="text-[11px] font-semibold">
-                <th className="pb-2.5 pr-3">Prayer</th>
-                {last7Days.map((day) => (
-                  <th key={day.key} className="pb-2.5 text-center">
-                    <div>{day.short}</div>
-                    <div className="text-[10px] opacity-70 tabular-nums">{day.dayNum}</div>
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody>
-              {DEFAULT_PRAYERS.map((prayer) => (
-                <tr key={prayer.id} style={{ borderBottom: '1px solid var(--border-subtle)' }}>
-                  <td className="py-2.5 pr-3 text-[13px] font-semibold" style={{ color: 'var(--ink-primary)' }}>
-                    {prayer.name}{' '}
-                    <span className="text-[11.5px] font-normal opacity-65 ml-1">{prayer.arabic}</span>
-                  </td>
-                  {last7Days.map((day) => {
-                    const done = Boolean(prayersByDate[day.key]?.[prayer.id]);
-                    return (
-                      <td key={day.key} className="py-2.5 text-center">
-                        <span
-                          className="mx-auto inline-flex h-6 w-6 items-center justify-center rounded-full"
-                          style={{
-                            backgroundColor: done ? 'var(--accent-sage)' : 'var(--bg-card-soft)',
-                            color: done ? '#FFFFFF' : 'transparent',
-                          }}
-                        >
-                          <Check size={12} strokeWidth={3} />
-                        </span>
-                      </td>
-                    );
-                  })}
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <div className="w-full">
+          <div
+            className="grid items-center gap-1 sm:gap-2 pb-2 text-[10px] sm:text-[11px] font-semibold"
+            style={{
+              gridTemplateColumns: 'minmax(64px, 1.2fr) repeat(7, minmax(0, 1fr))',
+              borderBottom: '1px solid var(--border-subtle)',
+              color: 'var(--ink-secondary)',
+            }}
+          >
+            <div className="pr-1">Prayer</div>
+            {last7Days.map((day) => (
+              <div key={day.key} className="text-center leading-tight">
+                <span className="sm:hidden">{day.short.slice(0, 1)}</span>
+                <span className="hidden sm:inline">{day.short}</span>
+                <div className="text-[9.5px] sm:text-[10px] opacity-70 tabular-nums">{day.dayNum}</div>
+              </div>
+            ))}
+          </div>
+
+          <div className="divide-y" style={{ borderColor: 'var(--border-subtle)' }}>
+            {DEFAULT_PRAYERS.map((prayer) => (
+              <div
+                key={prayer.id}
+                className="grid items-center gap-1 sm:gap-2 py-2.5"
+                style={{
+                  gridTemplateColumns: 'minmax(64px, 1.2fr) repeat(7, minmax(0, 1fr))',
+                  borderColor: 'var(--border-subtle)',
+                }}
+              >
+                <div className="pr-1 text-[12px] sm:text-[13px] font-semibold truncate" style={{ color: 'var(--ink-primary)' }}>
+                  {prayer.name}
+                  <span className="hidden sm:inline text-[11.5px] font-normal opacity-65 ml-1.5">
+                    {prayer.arabic}
+                  </span>
+                </div>
+                {last7Days.map((day) => {
+                  const done = Boolean(prayersByDate[day.key]?.[prayer.id]);
+                  return (
+                    <div key={day.key} className="flex justify-center">
+                      <span
+                        className="inline-flex h-6 w-6 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: done ? 'var(--accent-sage)' : 'var(--bg-card-soft)',
+                          color: done ? '#FFFFFF' : 'transparent',
+                        }}
+                      >
+                        <Check size={12} strokeWidth={3} />
+                      </span>
+                    </div>
+                  );
+                })}
+              </div>
+            ))}
+          </div>
         </div>
       </div>
     </div>

@@ -1718,6 +1718,7 @@ export function App() {
               subtitle: 'Added from Quick add.',
               category: 'Personal',
               deadline: 'Dec 2027',
+              createdAt: todayKey,
               current: 0,
               target,
               unit,

@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import {
   ArrowLeft,
   ArrowRight,
+  Calendar,
   Check,
   CornerDownRight,
   Layers,
@@ -13,7 +14,13 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { Goal, TripPostcard } from '../types';
-import { computeGoalTreeProgress, computeNodeStats, type MilestoneNode } from '../utils/domain';
+import {
+  computeGoalTreeProgress,
+  computeNodeStats,
+  formatDateFR,
+  getTodayDateKey,
+  type MilestoneNode,
+} from '../utils/domain';
 
 interface GoalsViewProps {
   goals: Goal[];
@@ -88,6 +95,30 @@ const PostcardArt: React.FC<{ theme: TripPostcard['artTheme'] }> = ({ theme }) =
     </svg>
   );
 };
+
+const LEGACY_GOAL_CREATED_DATES: Record<string, string> = {
+  'g-newsletter': '2026-09-14',
+  'g-meditate': '2026-10-02',
+  'g-books': '2026-10-19',
+  'g-morning': '2026-11-04',
+  'g-savings': '2026-11-18',
+  'g-marathon': '2026-12-03',
+};
+
+function getGoalCreatedDateFR(goal: Goal): string {
+  if (goal.createdAt) return formatDateFR(goal.createdAt);
+  if (LEGACY_GOAL_CREATED_DATES[goal.id]) return formatDateFR(LEGACY_GOAL_CREATED_DATES[goal.id]);
+  // Extract timestamp from `g-<ms>` IDs created before `createdAt` was added
+  const match = /^g-(\d{12,14})$/.exec(goal.id);
+  if (match) {
+    const d = new Date(Number(match[1]));
+    if (!Number.isNaN(d.getTime())) {
+      const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+      return formatDateFR(iso);
+    }
+  }
+  return formatDateFR(getTodayDateKey());
+}
 
 function getGoalComputedPct(goal: Goal): { pct: number; done: number; total: number } {
   const tree = computeGoalTreeProgress(goal.milestones || []);
@@ -442,9 +473,13 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
         <div className="soft-card p-6 sm:p-7 space-y-5">
           <div className="flex flex-wrap items-start justify-between gap-5">
             <div className="space-y-1.5 flex-1 min-w-[240px]">
-              <div className="flex items-center gap-2 text-[11.5px] font-bold uppercase tracking-wider" style={{ color: focusedGoal.color }}>
+              <div className="flex flex-wrap items-center gap-2 text-[11.5px] font-bold uppercase tracking-wider" style={{ color: focusedGoal.color }}>
                 <span className="w-2.5 h-2.5 rounded-full" style={{ backgroundColor: focusedGoal.color }} />
                 <span>{focusedGoal.category}</span>
+                <span>·</span>
+                <span className="inline-flex items-center gap-1 normal-case font-semibold" style={{ color: 'var(--ink-secondary)' }}>
+                  <Calendar size={12} /> Created {getGoalCreatedDateFR(focusedGoal)}
+                </span>
                 <span>·</span>
                 <span>Target {focusedGoal.deadline}</span>
               </div>
@@ -773,28 +808,147 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
             </text>
           </g>
 
-          {/* Dynamic Goal Checkpoints + Climbing Hiker — 100% Locked ON the Single Trail Curve! */}
+          {/* Dynamic Goal Checkpoints + Climbing Hiker — Positioned Strictly by % Progress ON the Trail! */}
           {(() => {
-            const count = goals.length;
-            const flagTs = goals.map((_, idx) => {
-              if (count <= 1) return 0.48;
-              return 0.1 + (idx / (count - 1)) * 0.76;
+            const entries = goals
+              .map((goal, originalIdx) => ({
+                goal,
+                stats: getGoalComputedPct(goal),
+                originalIdx,
+              }))
+              .sort((a, b) => a.stats.pct - b.stats.pct || a.originalIdx - b.originalIdx);
+
+            // 1) Map each goal's raw trail elevation directly from its advancement percentage:
+            //    0% -> bottom-left base (t=0.075), 100% -> snow summit (t=0.90)
+            const MIN_T = 0.075;
+            const MAX_T = 0.9;
+            const rawTs = entries.map((e) => MIN_T + (e.stats.pct / 100) * (MAX_T - MIN_T));
+
+            // 2) Gently separate tied or very close % dots while preserving true % order & closeness
+            const placedTs = [...rawTs];
+            const minDotGap = entries.length > 1 ? Math.min(0.078, (MAX_T - MIN_T) / (entries.length * 1.12)) : 0;
+            for (let iter = 0; iter < 18; iter++) {
+              for (let i = 0; i < placedTs.length - 1; i++) {
+                const diff = placedTs[i + 1] - placedTs[i];
+                if (diff < minDotGap) {
+                  const push = (minDotGap - diff) / 2;
+                  placedTs[i] = Math.max(MIN_T, placedTs[i] - push);
+                  placedTs[i + 1] = Math.min(MAX_T, placedTs[i + 1] + push);
+                }
+              }
+              // Pull lightly back toward each goal's true % position so isolated goals stay exact
+              for (let i = 0; i < placedTs.length; i++) {
+                placedTs[i] += (rawTs[i] - placedTs[i]) * 0.14;
+                placedTs[i] = Math.max(MIN_T, Math.min(MAX_T, placedTs[i]));
+              }
+            }
+            // Final strict monotonicity pass so dots never overlap even with many identical %
+            for (let i = 1; i < placedTs.length; i++) {
+              if (placedTs[i] < placedTs[i - 1] + minDotGap) {
+                placedTs[i] = Math.min(MAX_T, placedTs[i - 1] + minDotGap);
+              }
+            }
+            for (let i = placedTs.length - 2; i >= 0; i--) {
+              if (placedTs[i] > placedTs[i + 1] - minDotGap) {
+                placedTs[i] = Math.max(MIN_T, placedTs[i + 1] - minDotGap);
+              }
+            }
+
+            // 3) Compute collision-free pill rects & staggered flagpole heights when multiple goals share close %
+            type PlacedBox = { x1: number; x2: number; y1: number; y2: number };
+            const placedBoxes: PlacedBox[] = [];
+            const flagLayouts = entries.map((entry, idx) => {
+              const t = placedTs[idx];
+              const pt = evalSummitTrail(t);
+              const shortTitle = entry.goal.title.length > 14 ? `${entry.goal.title.slice(0, 13)}…` : entry.goal.title;
+              const labelFull = `${entry.stats.pct}% · ${shortTitle}`;
+              const pillW = Math.min(156, Math.max(92, Math.round(labelFull.length * 6.5 + 24)));
+              const pillH = 24;
+
+              let pillOffsetX = -pillW / 2 + 4;
+              if (pt.x + pillOffsetX < 24) pillOffsetX = 24 - pt.x;
+              if (pt.x + pillOffsetX + pillW > 1012) pillOffsetX = 1012 - pillW - pt.x;
+
+              // Try default flagpole height first; if pills overlap horizontally & vertically, lift pole cleanly
+              const candidateHeights = [42, 72, 102];
+              let chosenPoleH = 42;
+              let chosenPillY = -42 - 30; // top of pill relative to dot
+              for (const h of candidateHeights) {
+                const relPillY = -h - 30;
+                const absY1 = pt.y + relPillY;
+                const absY2 = absY1 + pillH;
+                const absX1 = pt.x + pillOffsetX;
+                const absX2 = absX1 + pillW;
+                if (absY1 < 12) continue;
+                const collides = placedBoxes.some(
+                  (b) => absX1 < b.x2 + 6 && absX2 + 6 > b.x1 && absY1 < b.y2 + 4 && absY2 + 4 > b.y1
+                );
+                if (!collides) {
+                  chosenPoleH = h;
+                  chosenPillY = relPillY;
+                  break;
+                }
+              }
+
+              // If near the very top (snow peak) and all upward heights collided, nudge pill cleanly to the left of the flagpole
+              const finalAbsY1 = pt.y + chosenPillY;
+              const finalAbsX1 = pt.x + pillOffsetX;
+              const stillCollides = placedBoxes.some(
+                (b) =>
+                  finalAbsX1 < b.x2 + 4 &&
+                  finalAbsX1 + pillW + 4 > b.x1 &&
+                  finalAbsY1 < b.y2 + 3 &&
+                  finalAbsY1 + pillH + 3 > b.y1
+              );
+              if (stillCollides && pt.y < 145) {
+                pillOffsetX = Math.max(24 - pt.x, -pillW - 14);
+                chosenPoleH = 38;
+                chosenPillY = -36;
+              }
+
+              placedBoxes.push({
+                x1: pt.x + pillOffsetX,
+                x2: pt.x + pillOffsetX + pillW,
+                y1: pt.y + chosenPillY,
+                y2: pt.y + chosenPillY + pillH,
+              });
+
+              return {
+                ...entry,
+                t,
+                pt,
+                shortTitle,
+                pillW,
+                pillOffsetX,
+                poleH: chosenPoleH,
+                pillRelY: chosenPillY,
+              };
             });
 
-            // Place the climbing hiker cleanly in the open trail gap closest to average climb progress
-            // so the hiker is NEVER crowded by a checkpoint dot or pill!
-            const targetT = 0.08 + (avgClimbPct / 100) * 0.8;
-            let hikerT = targetT;
-            if (flagTs.length >= 2) {
-              const candidateGaps: number[] = [];
-              for (let i = 0; i < flagTs.length - 1; i++) {
-                // Slightly past midpoint between flag i and flag i+1 gives generous clear headroom
-                candidateGaps.push(flagTs[i] + (flagTs[i + 1] - flagTs[i]) * 0.56);
+            // 4) Place the climbing hiker at the true average climb percentage,
+            //    nudging slightly into the nearest open gap on the trail if a dot sits right there!
+            const targetHikerT = MIN_T + (avgClimbPct / 100) * (MAX_T - MIN_T);
+            let hikerT = targetHikerT;
+            const dotClearance = 0.044;
+            if (placedTs.some((ft) => Math.abs(ft - hikerT) < dotClearance)) {
+              const gaps: number[] = [];
+              if (placedTs.length > 0 && placedTs[0] > 0.12) {
+                gaps.push(Math.max(0.06, placedTs[0] - 0.055));
               }
-              candidateGaps.push(Math.min(0.93, flagTs[flagTs.length - 1] + 0.065));
-              hikerT = candidateGaps.reduce((best, cand) =>
-                Math.abs(cand - targetT) < Math.abs(best - targetT) ? cand : best
-              );
+              for (let i = 0; i < placedTs.length - 1; i++) {
+                const span = placedTs[i + 1] - placedTs[i];
+                if (span >= 0.07) {
+                  gaps.push(placedTs[i] + span * 0.5);
+                }
+              }
+              if (placedTs.length > 0 && placedTs[placedTs.length - 1] < 0.89) {
+                gaps.push(Math.min(0.93, placedTs[placedTs.length - 1] + 0.052));
+              }
+              if (gaps.length > 0) {
+                hikerT = gaps.reduce((best, cand) =>
+                  Math.abs(cand - targetHikerT) < Math.abs(best - targetHikerT) ? cand : best
+                );
+              }
             }
             const hikerPt = evalSummitTrail(hikerT);
 
@@ -834,75 +988,61 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                 </g>
 
                 {/* Goal Checkpoint Circles, Triangular Pennant Flags & Floating White Pills */}
-                {goals.map((g, idx) => {
-                  const gStats = getGoalComputedPct(g);
-                  const t = flagTs[idx];
-                  const pt = evalSummitTrail(t);
-                  const shortTitle = g.title.length > 14 ? `${g.title.slice(0, 13)}…` : g.title;
-                  const labelFull = `${gStats.pct}% · ${shortTitle}`;
-                  const pillW = Math.min(156, Math.max(108, Math.round(labelFull.length * 6.4 + 24)));
+                {flagLayouts.map(({ goal: g, stats: gStats, pt, shortTitle, pillW, pillOffsetX, poleH, pillRelY }) => (
+                  <g
+                    key={g.id}
+                    transform={`translate(${pt.x}, ${pt.y})`}
+                    onClick={() => setFocusedGoalId(g.id)}
+                    className="cursor-pointer group"
+                  >
+                    {/* Thin dark flagpole rising directly from the checkpoint circle */}
+                    <line
+                      x1="0"
+                      y1="-7"
+                      x2="0"
+                      y2={-poleH}
+                      stroke="#27344D"
+                      strokeWidth="1.9"
+                      strokeLinecap="round"
+                    />
+                    {/* Triangular colored pennant flag pointing right */}
+                    <path
+                      d={`M0 ${-poleH} L28 ${-poleH + 6.5} L0 ${-poleH + 13} Z`}
+                      fill={g.color}
+                    />
 
-                  // Keep first pill inside left margin and last pill clear of the 2027 summit flag
-                  let pillOffsetX = -pillW / 2 + 4;
-                  if (pt.x + pillOffsetX < 24) pillOffsetX = 24 - pt.x;
-                  if (pt.x + pillOffsetX + pillW > 1015) pillOffsetX = 1015 - pillW - pt.x;
+                    {/* White checkpoint ring with colored border dead-center ON the trail */}
+                    <circle cx="0" cy="0" r="11" fill={g.color} opacity="0.18" />
+                    <circle cx="0" cy="0" r="7" fill="#FFFFFF" stroke={g.color} strokeWidth="3.2" />
 
-                  return (
-                    <g
-                      key={g.id}
-                      transform={`translate(${pt.x}, ${pt.y})`}
-                      onClick={() => setFocusedGoalId(g.id)}
-                      className="cursor-pointer group"
-                    >
-                      {/* Thin dark flagpole rising directly from the checkpoint circle */}
-                      <line
-                        x1="0"
-                        y1="-7"
-                        x2="0"
-                        y2="-44"
-                        stroke="#27344D"
-                        strokeWidth="1.9"
-                        strokeLinecap="round"
+                    {/* Floating crisp white pill ("XX% · Goal title") */}
+                    <g transform={`translate(${pillOffsetX}, ${pillRelY})`} filter="url(#pillShadow)">
+                      <rect
+                        x="0"
+                        y="0"
+                        width={pillW}
+                        height="24"
+                        rx="12"
+                        fill="#FFFFFF"
                       />
-                      {/* Triangular colored pennant flag pointing right */}
-                      <path
-                        d="M0 -44 L29 -37.5 L0 -31 Z"
-                        fill={g.color}
-                      />
-
-                      {/* White checkpoint ring with colored border dead-center ON the trail */}
-                      <circle cx="0" cy="0" r="11" fill={g.color} opacity="0.18" />
-                      <circle cx="0" cy="0" r="7" fill="#FFFFFF" stroke={g.color} strokeWidth="3.2" />
-
-                      {/* Floating crisp white pill ("XX% · Goal title") */}
-                      <g transform={`translate(${pillOffsetX}, -74)`} filter="url(#pillShadow)">
-                        <rect
-                          x="0"
-                          y="0"
-                          width={pillW}
-                          height="24"
-                          rx="12"
-                          fill="#FFFFFF"
-                        />
-                        <text
-                          x={pillW / 2}
-                          y="15.5"
-                          textAnchor="middle"
-                          fontSize="10.5"
-                          fontWeight="600"
-                          fill="#1E293B"
-                          style={{ fontFamily: 'DM Sans, sans-serif' }}
-                        >
-                          <tspan fontWeight="800" fill="#0F172A">
-                            {gStats.pct}%
-                          </tspan>
-                          <tspan fill="#94A3B8"> · </tspan>
-                          <tspan>{shortTitle}</tspan>
-                        </text>
-                      </g>
+                      <text
+                        x={pillW / 2}
+                        y="15.5"
+                        textAnchor="middle"
+                        fontSize="10.5"
+                        fontWeight="600"
+                        fill="#1E293B"
+                        style={{ fontFamily: 'DM Sans, sans-serif' }}
+                      >
+                        <tspan fontWeight="800" fill="#0F172A">
+                          {gStats.pct}%
+                        </tspan>
+                        <tspan fill="#94A3B8"> · </tspan>
+                        <tspan>{shortTitle}</tspan>
+                      </text>
                     </g>
-                  );
-                })}
+                  </g>
+                ))}
               </>
             );
           })()}
@@ -956,6 +1096,11 @@ export const GoalsView: React.FC<GoalsViewProps> = ({
                         >
                           {goal.deadline}
                         </span>
+                      </div>
+
+                      <div className="flex items-center gap-1.5 text-[10.5px] font-medium tabular-nums" style={{ color: 'var(--ink-muted)' }}>
+                        <Calendar size={11} />
+                        <span>Created {getGoalCreatedDateFR(goal)}</span>
                       </div>
 
                       <div className="flex items-start justify-between gap-3 pt-1">

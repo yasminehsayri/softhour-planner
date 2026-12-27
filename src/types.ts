@@ -90,6 +90,7 @@ export interface Goal {
   subtitle: string;
   category: string;
   deadline: string;
+  createdAt?: string; // ISO YYYY-MM-DD creation date
   current: number;
   target: number;
   unit: string;
